@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>相関係数（表埋めクイズ）</title>
+  <style>
+    :root{
+      --fg:#111; --muted:#6a6a6a; --ok:#147a2e; --bad:#c51f1a;
+      --bg:#f6f7fb; --card:#fff; --line:#d9d9d9; --dash:#b7b7b7; --accent:#2b6de8;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans JP",sans-serif;
+      background:var(--bg);
+      color:var(--fg);
+      font-size:14px;
+    }
+    .wrap{ max-width:1060px; margin:4px auto; padding:4px; }
+    .panel{
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:6px;
+      box-shadow:0 6px 18px rgba(0,0,0,.05);
+    }
+    .topbar{
+      display:flex; gap:8px; flex-wrap:wrap;
+      align-items:center; justify-content:space-between;
+      margin-bottom:6px;
+    }
+    h1{ font-size:14px; margin:0; }
+    .badge{
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:#fafafa;
+      font-size:11px;
+      font-weight:900;
+    }
+    .boardWrap{
+      border:2px dashed var(--dash);
+      border-radius:14px;
+      padding:8px;
+      background:#fff;
+    }
+    .card{
+      border:1px solid var(--line);
+      border-radius:12px;
+      background:#fafafa;
+      padding:7px;
+    }
+    .cardTitle{
+      font-size:11px;
+      font-weight:1000;
+      color:rgba(0,0,0,.62);
+      margin-bottom:6px;
+      letter-spacing:.03em;
+      line-height:1.35;
+    }
+
+    table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      overflow:hidden;
+      border:1px solid var(--line);
+      border-radius:12px;
+      background:#fff;
+      font-size:13px;
+    }
+    thead th{
+      background:#eef2ff;
+      border-bottom:1px solid var(--line);
+      padding:8px 6px;
+      text-align:center;
+      font-weight:1000;
+      white-space:nowrap;
+    }
+    tbody td{
+      border-bottom:1px solid #eee;
+      padding:6px;
+      text-align:center;
+      white-space:nowrap;
+    }
+    tbody tr:last-child td{ border-bottom:0; }
+
+    tbody tr.totalRow td{
+      background:#fafafa;
+      font-weight:1000;
+      border-top:2px solid #ddd;
+    }
+    tbody tr.meanRow td{
+      background:#f3fff3;
+      font-weight:1000;
+      border-top:1px solid #e2e2e2;
+    }
+
+    .mono{ font-variant-numeric: tabular-nums; }
+
+    .cellInp{
+      width:90px;
+      padding:6px 6px;
+      border:2px solid #888;
+      border-radius:10px;
+      background:#fff;
+      font-size:13px;
+      font-weight:1000;
+      text-align:center;
+      outline:none;
+    }
+    .cellInp:focus{ border-color:var(--accent); }
+    .cellInp.ok{ border-color: rgba(20,122,46,.75); background: rgba(20,122,46,.06); }
+    .cellInp.bad{ border-color: rgba(197,31,26,.75); background: rgba(197,31,26,.06); }
+    .cellInp.wide{ width:120px; }
+
+    .autoBox{
+      display:inline-block;
+      min-width:90px;
+      padding:6px 6px;
+      border:2px solid #ddd;
+      border-radius:10px;
+      background:#fbfbfb;
+      font-weight:1000;
+    }
+    .autoBox.wide{ min-width:120px; }
+
+    .row{
+      display:flex; gap:6px; flex-wrap:wrap;
+      align-items:center; justify-content:center;
+    }
+    .pill{
+      padding:5px 10px;
+      border-radius:999px;
+      border:2px solid #bbb;
+      background:#fff;
+      font-weight:1000;
+      font-size:11px;
+      color:var(--muted);
+      min-width:220px;
+      text-align:center;
+      white-space:nowrap;
+    }
+    .pill.ok{ border-color: rgba(20,122,46,.35); background: rgba(20,122,46,.08); color: var(--ok); }
+    .pill.bad{ border-color: rgba(197,31,26,.35); background: rgba(197,31,26,.08); color: var(--bad); }
+
+    .formulaBox{
+      margin-top:8px;
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:8px;
+    }
+    .formulaLine{
+      font-weight:1000;
+      font-size:13px;
+      line-height:1.4;
+      word-break:break-word;
+    }
+    .muted{ color:rgba(0,0,0,.55); font-weight:900; }
+
+    .actions{
+      margin-top:6px;
+      display:flex; gap:6px; flex-wrap:wrap;
+      align-items:center; justify-content:center;
+    }
+    button{
+      padding:7px 10px;
+      border-radius:10px;
+      border:1px solid var(--line);
+      background:#fff;
+      cursor:pointer;
+      font-weight:1000;
+      font-size:13px;
+    }
+    button.primary{ background: var(--accent); color:#fff; border-color: var(--accent); }
+    button:disabled{ opacity:.5; cursor:not-allowed; }
+
+    .winOverlay{ position:fixed; inset:0; display:none; place-items:center; z-index:9999; pointer-events:none; background:rgba(0,0,0,.18); backdrop-filter: blur(2px); }
+    .winOverlay.show{ display:grid; }
+    .winInner{
+      position:relative; width:min(680px,92vw); border-radius:20px;
+      padding:22px 18px 14px; background:rgba(255,255,255,.92);
+      border:2px solid rgba(0,0,0,.15); box-shadow:0 18px 50px rgba(0,0,0,.25);
+      text-align:center; animation: winPop 900ms ease-out forwards;
+      overflow:hidden; isolation:isolate;
+    }
+    .winText{ position:relative; z-index:2; font-weight:1000; font-size:clamp(28px,5vw,52px); }
+    .winSub{ position:relative; z-index:2; margin-top:6px; font-weight:900; color:rgba(0,0,0,.55); font-size:13px; }
+    .winBurst{
+      position:absolute; inset:-24px; border-radius:24px;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(43,109,232,.28) 0%, rgba(43,109,232,0) 55%),
+        conic-gradient(from 0deg,
+          rgba(255,255,255,0) 0 10%,
+          rgba(43,109,232,.25) 10% 15%,
+          rgba(255,255,255,0) 15% 25%,
+          rgba(43,109,232,.22) 25% 30%,
+          rgba(255,255,255,0) 30% 40%,
+          rgba(43,109,232,.18) 40% 45%,
+          rgba(255,255,255,0) 45% 100%);
+      filter: blur(1px); opacity:.9; animation: burstSpin 650ms linear infinite; z-index:1;
+    }
+    @keyframes burstSpin{ to{ transform: rotate(360deg); } }
+    @keyframes winPop{
+      0%{ transform: scale(.85); opacity:0; }
+      18%{ transform: scale(1.06); opacity:1; }
+      36%{ transform: scale(.98); }
+      55%{ transform: scale(1.00); }
+      100%{ transform: scale(1.00); opacity:0; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <div class="topbar">
+        <h1>相関係数（表埋めクイズ）</h1>
+        <div class="badge">正解数：<span id="score">0</span></div>
+      </div>
+
+      <div class="boardWrap">
+        <div class="card">
+          <div class="cardTitle">
+            入力順：合計x → 平均x → 合計y → 平均y →（列ごとに A→…）<br>
+            x−x̄ と y−ȳ は「列を埋めたら」下の 合計→平均 を埋めて次へ。<br>
+            2乗以降の平均・相関係数は自動表示（小数なし）。<br>
+            ※不正解でも入力はキャンセルされません（そのまま打ち続けてOK）。
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>ラベル</th>
+                <th>x</th>
+                <th>y</th>
+                <th>x−x̄</th>
+                <th>y−ȳ</th>
+                <th>(x−x̄)²</th>
+                <th>(y−ȳ)²</th>
+                <th>(x−x̄)(y−ȳ)</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+
+          <div class="row" style="margin-top:6px;">
+            <span class="pill" id="pProg">待機</span>
+          </div>
+
+          <div class="formulaBox">
+            <div class="formulaLine mono muted" id="f0">共分散・標準偏差・相関係数は、必要な値がそろうとここに自動表示。</div>
+            <div class="formulaLine mono" id="f1"></div>
+            <div class="formulaLine mono" id="f2"></div>
+            <div class="formulaLine mono" id="f3"></div>
+            <div class="formulaLine mono" id="f4"></div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="checkBtn">判定</button>
+          <button id="nextBtn" disabled>次の問題</button>
+          <button id="resetBtn">入力リセット</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="winOverlay" class="winOverlay" aria-hidden="true">
+    <div class="winInner">
+      <div class="winBurst"></div>
+      <div class="winText"><span id="winCount">0</span>問正解！</div>
+      <div class="winSub">いいね。</div>
+    </div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // ---- util ----
+  function randInt(min, max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function shuffle(arr){
+    const a = arr.slice();
+    for (let i=a.length-1; i>0; i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function setPill(el, state, text){
+    el.classList.remove("ok","bad");
+    if (state === "ok") el.classList.add("ok");
+    if (state === "bad") el.classList.add("bad");
+    el.textContent = text;
+  }
+  function setInpState(inp, state){
+    inp.classList.remove("ok","bad");
+    if (state === "ok") inp.classList.add("ok");
+    if (state === "bad") inp.classList.add("bad");
+  }
+
+  // ★途中入力を partial 扱い（赤にしない）
+  function parseIntStatus(s){
+    if (s == null) return {kind:"empty", value:null};
+    const t = String(s).trim().replace(/[−ー–]/g, "-");
+    if (t === "") return {kind:"empty", value:null};
+    if (t === "-" || t === "+") return {kind:"partial", value:null};
+    if (!/^[-+]?\d+$/.test(t)) return {kind:"bad", value:null};
+    const n = Number(t);
+    if (!Number.isFinite(n)) return {kind:"bad", value:null};
+    return {kind:"ok", value:n};
+  }
+
+  function gcd(a,b){
+    a = Math.abs(a); b = Math.abs(b);
+    while (b !== 0){ const t = a % b; a = b; b = t; }
+    return a;
+  }
+  function reduceFrac(p,q){
+    if (q < 0){ p = -p; q = -q; }
+    const g = gcd(p,q);
+    return {p: p/g, q: q/g};
+  }
+  function formatFrac(p,q){
+    const fr = reduceFrac(p,q);
+    if (fr.q === 1) return String(fr.p);
+    return `${fr.p}/${fr.q}`;
+  }
+  function sqrtSimplify(A){
+    if (A === 0) return {k:0, s:1};
+    let k = 1, s = A;
+    for (let p=2; p*p<=s; p++){
+      while (s % (p*p) === 0){
+        s /= (p*p);
+        k *= p;
+      }
+    }
+    return {k, s};
+  }
+  function formatR(p, denomK, denomS){
+    if (p === 0) return "0";
+    let k = denomK, s = denomS;
+    const g = gcd(p, k);
+    p = p / g; k = k / g;
+
+    if (s === 1){
+      if (k === 1) return String(p);
+      const fr = reduceFrac(p, k);
+      return `${fr.p}/${fr.q}`;
+    }else{
+      if (k === 1) return `${p}/√${s}`;
+      return `${p}/${k}√${s}`;
+    }
+  }
+
+  // ---- state ----
+  let current = null;
+  let score = 0;
+  let solved = false;
+  let winTimer = null;
+
+  let ORDER = [];
+  let LABELS = [];
+  let unlocked = 0; // ★一度解放したら戻さない
+
+  function showWinOverlay(count){
+    const o = $("winOverlay");
+    $("winCount").textContent = String(count);
+    o.classList.remove("show");
+    void o.offsetWidth;
+    o.classList.add("show");
+    if (winTimer) clearTimeout(winTimer);
+    winTimer = setTimeout(() => o.classList.remove("show"), 900);
+  }
+
+  function expectedOf(id){
+    if (id==="tot_x") return current.Sx;
+    if (id==="mean_x") return current.xbar;
+    if (id==="tot_y") return current.Sy;
+    if (id==="mean_y") return current.ybar;
+
+    if (id==="tot_dx") return current.Sdx;
+    if (id==="mean_dx") return 0;
+    if (id==="tot_dy") return current.Sdy;
+    if (id==="mean_dy") return 0;
+
+    if (id==="tot_dx2") return current.Sdx2;
+    if (id==="tot_dy2") return current.Sdy2;
+    if (id==="tot_cov") return current.Scov;
+
+    const m = id.match(/^cell_(\d+)_(dx|dy|dx2|dy2|cov)$/);
+    if (m){
+      const i = Number(m[1]);
+      const col = m[2];
+      const dx = current.dx[i];
+      const dy = current.dy[i];
+      if (col==="dx") return dx;
+      if (col==="dy") return dy;
+      if (col==="dx2") return dx*dx;
+      if (col==="dy2") return dy*dy;
+      if (col==="cov") return dx*dy;
+    }
+    return null;
+  }
+
+  function labelOf(id){
+    const map = {
+      tot_x:"合計x", mean_x:"平均x", tot_y:"合計y", mean_y:"平均y",
+      tot_dx:"合計（x−x̄）", mean_dx:"平均（x−x̄）",
+      tot_dy:"合計（y−ȳ）", mean_dy:"平均（y−ȳ）",
+      tot_dx2:"合計（x−x̄）²", tot_dy2:"合計（y−ȳ）²",
+      tot_cov:"合計（x−x̄）（y−ȳ）",
+    };
+    if (map[id]) return map[id];
+    const m = id.match(/^cell_(\d+)_(dx|dy|dx2|dy2|cov)$/);
+    if (m){
+      const row = LABELS[Number(m[1])];
+      const col = m[2];
+      const colName =
+        col==="dx" ? "x−x̄" :
+        col==="dy" ? "y−ȳ" :
+        col==="dx2" ? "(x−x̄)²" :
+        col==="dy2" ? "(y−ȳ)²" :
+        "(x−x̄)(y−ȳ)";
+      return `${colName}（${row}）`;
+    }
+    return "入力";
+  }
+
+  function judgeVisual(id){
+    const el = $(id);
+    if (!el) return {kind:"bad"};
+
+    const st = parseIntStatus(el.value);
+
+    if (st.kind === "empty" || st.kind === "partial"){
+      setInpState(el, null);
+      return st;
+    }
+    if (st.kind === "bad"){
+      setInpState(el, "bad");
+      return st;
+    }
+
+    const exp = expectedOf(id);
+    const ok = (st.value === exp);
+    setInpState(el, ok ? "ok" : "bad");
+    return {kind: ok ? "ok" : "bad"};
+  }
+
+  function enableUpTo(k){
+    ORDER.forEach((id, idx)=>{
+      const el = $(id);
+      if (!el) return;
+      el.disabled = (idx > k);
+    });
+  }
+
+  function updateAutoMeans(){
+    const n = current.n;
+    $("auto_mean_dx2").textContent = formatFrac(current.Sdx2, n);
+    $("auto_mean_dy2").textContent = formatFrac(current.Sdy2, n);
+    $("auto_mean_cov").textContent = formatFrac(current.Scov, n);
+  }
+
+  function updateFormulaBoxIfReady(){
+    const need = ["tot_dx2","tot_dy2","tot_cov"];
+    const ok = need.every(id => judgeVisual(id).kind === "ok");
+    if (!ok){
+      $("f0").textContent = "共分散・標準偏差・相関係数は、必要な値がそろうとここに自動表示。";
+      $("f1").textContent = "";
+      $("f2").textContent = "";
+      $("f3").textContent = "";
+      $("f4").textContent = "";
+      return;
+    }
+
+    const n = current.n;
+    const Scov = current.Scov;
+    const Sdx2 = current.Sdx2;
+    const Sdy2 = current.Sdy2;
+
+    const covStr = `${formatFrac(Scov,n)}`;
+    const sxStr  = `√(${Sdx2}/${n})`;
+    const syStr  = `√(${Sdy2}/${n})`;
+
+    const A = Sdx2 * Sdy2;
+    const simp = sqrtSimplify(A);
+    const rStr = formatR(Scov, simp.k, simp.s);
+
+    $("f0").textContent = "（定義） r = 共分散 /（標準偏差x × 標準偏差y）";
+    $("f1").textContent = `共分散 = Σ(x−x̄)(y−ȳ) / n = ${Scov}/${n} = ${covStr}`;
+    $("f2").textContent = `標準偏差x = √( Σ(x−x̄)² / n ) = ${sxStr}`;
+    $("f3").textContent = `標準偏差y = √( Σ(y−ȳ)² / n ) = ${syStr}`;
+    $("f4").textContent = `r = (${Scov}/${n}) / ( ${sxStr} × ${syStr} ) = ${Scov} / √(${Sdx2}×${Sdy2}) = ${rStr}`;
+  }
+
+  function tryAdvance(){
+    while (unlocked < ORDER.length){
+      const id = ORDER[unlocked];
+      const res = judgeVisual(id);
+      if (res.kind !== "ok") break;
+      unlocked++;
+      enableUpTo(unlocked);
+    }
+
+    if (unlocked >= ORDER.length){
+      setPill($("pProg"), "ok", "全部正解 ○");
+      $("nextBtn").disabled = false;
+
+      if (!solved){
+        solved = true;
+        score++;
+        $("score").textContent = String(score);
+        showWinOverlay(score);
+      }
+    }else{
+      const cur = ORDER[unlocked];
+      const res = judgeVisual(cur);
+      if (res.kind === "bad"){
+        setPill($("pProg"), "bad", `${labelOf(cur)} ×（直してOKにすると次へ）`);
+      }else{
+        setPill($("pProg"), null, `${labelOf(cur)}`);
+      }
+      $("nextBtn").disabled = true;
+    }
+
+    updateAutoMeans();
+    updateFormulaBoxIfReady();
+  }
+
+  function buildOrder(){
+    ORDER = [];
+    ORDER.push("tot_x","mean_x","tot_y","mean_y");
+
+    for (let i=0;i<current.n;i++) ORDER.push(`cell_${i}_dx`);
+    ORDER.push("tot_dx","mean_dx");
+
+    for (let i=0;i<current.n;i++) ORDER.push(`cell_${i}_dy`);
+    ORDER.push("tot_dy","mean_dy");
+
+    for (let i=0;i<current.n;i++) ORDER.push(`cell_${i}_dx2`);
+    ORDER.push("tot_dx2");
+
+    for (let i=0;i<current.n;i++) ORDER.push(`cell_${i}_dy2`);
+    ORDER.push("tot_dy2");
+
+    for (let i=0;i<current.n;i++) ORDER.push(`cell_${i}_cov`);
+    ORDER.push("tot_cov");
+  }
+
+  function buildTable(){
+    const tb = $("tbody");
+    tb.innerHTML = "";
+
+    for (let i=0;i<current.n;i++){
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><b>${LABELS[i]}</b></td>
+        <td class="mono">${current.x[i]}</td>
+        <td class="mono">${current.y[i]}</td>
+        <td><input class="cellInp mono" id="cell_${i}_dx"  autocomplete="off" inputmode="text"></td>
+        <td><input class="cellInp mono" id="cell_${i}_dy"  autocomplete="off" inputmode="text"></td>
+        <td><input class="cellInp mono" id="cell_${i}_dx2" autocomplete="off" inputmode="text"></td>
+        <td><input class="cellInp mono" id="cell_${i}_dy2" autocomplete="off" inputmode="text"></td>
+        <td><input class="cellInp mono wide" id="cell_${i}_cov" autocomplete="off" inputmode="text"></td>
+      `;
+      tb.appendChild(tr);
+    }
+
+    const total = document.createElement("tr");
+    total.className = "totalRow";
+    total.innerHTML = `
+      <td>合計</td>
+      <td><input class="cellInp mono" id="tot_x"  autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono" id="tot_y"  autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono" id="tot_dx" autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono" id="tot_dy" autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono" id="tot_dx2" autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono" id="tot_dy2" autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono wide" id="tot_cov" autocomplete="off" inputmode="text"></td>
+    `;
+    tb.appendChild(total);
+
+    const mean = document.createElement("tr");
+    mean.className = "meanRow";
+    mean.innerHTML = `
+      <td>平均</td>
+      <td><input class="cellInp mono" id="mean_x" autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono" id="mean_y" autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono" id="mean_dx" autocomplete="off" inputmode="text"></td>
+      <td><input class="cellInp mono" id="mean_dy" autocomplete="off" inputmode="text"></td>
+      <td><span class="autoBox mono" id="auto_mean_dx2"></span></td>
+      <td><span class="autoBox mono" id="auto_mean_dy2"></span></td>
+      <td><span class="autoBox mono wide" id="auto_mean_cov"></span></td>
+    `;
+    tb.appendChild(mean);
+  }
+
+  function clearAll(){
+    ORDER.forEach(id=>{
+      const el = $(id);
+      if (!el) return;
+      el.value = "";
+      setInpState(el, null);
+    });
+    $("f0").textContent = "共分散・標準偏差・相関係数は、必要な値がそろうとここに自動表示。";
+    $("f1").textContent = $("f2").textContent = $("f3").textContent = $("f4").textContent = "";
+    $("nextBtn").disabled = true;
+    solved = false;
+  }
+
+  function attachEvents(){
+    ORDER.forEach(id=>{
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("input", ()=>{
+        judgeVisual(id);
+        tryAdvance();
+      });
+      el.addEventListener("blur", ()=>{ judgeVisual(id); });
+    });
+  }
+
+  function newProblem(){
+    // n = 4 or 5（ABCD / ABCDE をランダム）
+    const n = (Math.random() < 0.5) ? 4 : 5;
+    LABELS = (n===4) ? ["A","B","C","D"] : ["A","B","C","D","E"];
+
+    // dx: 平均が整数になるように総和0
+    const dxOptions4 = [
+      [-2,-1, 1, 2],
+      [-3,-1, 1, 3],
+      [-2, 0, 0, 2],
+      [-1, 0, 0, 1],
+    ];
+    const dx = shuffle((n===4 ? dxOptions4[randInt(0,dxOptions4.length-1)] : [-2,-1,0,1,2]).slice());
+
+    // dy: 総和0・相関が±1に寄りすぎないように
+    let dy, k, noise;
+    const noise4 = [
+      [-1,-1, 1, 1],
+      [-1, 0, 0, 1],
+      [-2, 0, 0, 2],
+    ];
+    const noise5 = [-1,-1,0,1,1];
+
+    function sum(a){ return a.reduce((p,c)=>p+c,0); }
+
+    while (true){
+      k = randInt(-3,3);
+      if (k===0) continue;
+
+      const nz = (n===4 ? noise4[randInt(0,noise4.length-1)] : noise5);
+      noise = shuffle(nz.slice());
+
+      dy = dx.map((v,i)=> v*k + noise[i]);
+      if (sum(dy) !== 0) continue;
+
+      const Sdx2 = dx.reduce((a,b)=>a+b*b,0);
+      const Sdy2 = dy.reduce((a,b)=>a+b*b,0);
+      if (Sdx2===0 || Sdy2===0) continue;
+
+      const Scov = dx.reduce((a,v,i)=>a+v*dy[i],0);
+      const r = Scov / Math.sqrt(Sdx2*Sdy2);
+      if (Math.abs(r) > 0.98) continue;
+      break;
+    }
+
+    // ★ここが追加：x,y の初期値を必ず自然数（1以上の整数）にする
+    const minDx = Math.min(...dx);
+    const minDy = Math.min(...dy);
+
+    // xbar + minDx >= 1, ybar + minDy >= 1
+    const xbarMin = 1 - minDx;
+    const ybarMin = 1 - minDy;
+
+    // 上限は適当に幅を持たせる（必要なら調整OK）
+    const xbar = randInt(xbarMin, xbarMin + 8);
+    const ybar = randInt(ybarMin, ybarMin + 10);
+
+    const x = dx.map(v=> xbar + v);
+    const y = dy.map(v=> ybar + v);
+
+    // 念のため（理論上は不要だけど保険）
+    if (x.some(v=>v<1) || y.some(v=>v<1)){
+      return newProblem();
+    }
+
+    const Sx = x.reduce((a,b)=>a+b,0);
+    const Sy = y.reduce((a,b)=>a+b,0);
+    const Sdx = dx.reduce((a,b)=>a+b,0);
+    const Sdy = dy.reduce((a,b)=>a+b,0);
+    const Sdx2 = dx.reduce((a,b)=>a+b*b,0);
+    const Sdy2 = dy.reduce((a,b)=>a+b*b,0);
+    const Scov = dx.reduce((a,v,i)=>a+v*dy[i],0);
+
+    current = { n, xbar, ybar, x, y, dx, dy, Sx, Sy, Sdx, Sdy, Sdx2, Sdy2, Scov };
+
+    buildTable();
+    buildOrder();
+
+    // いったん全部 disable
+    ORDER.forEach(id => { const el=$(id); if(el) el.disabled = true; });
+    clearAll();
+    attachEvents();
+
+    // 最初だけ解放
+    unlocked = 0;
+    enableUpTo(0);
+    const first = $(ORDER[0]);
+    if (first) first.focus();
+
+    setPill($("pProg"), null, labelOf(ORDER[0]));
+    updateAutoMeans();
+    updateFormulaBoxIfReady();
+  }
+
+  $("checkBtn").addEventListener("click", ()=>{ tryAdvance(); });
+  $("resetBtn").addEventListener("click", ()=>{
+    clearAll();
+    unlocked = 0;
+    enableUpTo(0);
+    const first = $(ORDER[0]);
+    if (first) first.focus();
+    setPill($("pProg"), null, labelOf(ORDER[0]));
+    updateAutoMeans();
+    updateFormulaBoxIfReady();
+  });
+  $("nextBtn").addEventListener("click", ()=> newProblem());
+
+  newProblem();
+</script>
+</body>
+</html>
